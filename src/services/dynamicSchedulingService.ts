@@ -398,6 +398,8 @@ export const dynamicSchedulingService = {
       requested_counterparty_assignment_id: input.counterpartyAssignmentId ?? null,
     });
     if (error) throwSupabaseError('Create dynamic shift exchange request', error);
+    window.dispatchEvent(new Event('gvk-exchange-changed'));
+    await flushPendingOperationalPushNotifications();
   },
 
   /**
@@ -441,6 +443,8 @@ export const dynamicSchedulingService = {
       requested_request_id: requestId, requested_approve: approve, requested_rejection_reason: rejectionReason?.trim() || null,
     });
     if (error) throwSupabaseError('Respond dynamic shift exchange request', error);
+    window.dispatchEvent(new Event('gvk-exchange-changed'));
+    await flushPendingOperationalPushNotifications();
   },
 
   /**
@@ -457,7 +461,8 @@ export const dynamicSchedulingService = {
       requested_request_id: requestId, requested_approve: approve, requested_rejection_reason: rejectionReason?.trim() || null,
     });
     if (error) throwSupabaseError('Review dynamic shift exchange request', error);
-    if (approve) await flushPendingOperationalPushNotifications();
+    window.dispatchEvent(new Event('gvk-exchange-changed'));
+    await flushPendingOperationalPushNotifications();
   },
 
   /**
@@ -470,6 +475,7 @@ export const dynamicSchedulingService = {
     // פירוק תוצאת הפעולה האסינכרונית לשדות הנתונים והשגיאה המוגדרים להלן.
     const { error } = await supabase.rpc('cancel_dynamic_shift_exchange_request', { requested_request_id: requestId });
     if (error) throwSupabaseError('Cancel dynamic shift exchange request', error);
+    window.dispatchEvent(new Event('gvk-exchange-changed'));
   },
   /**
    * פעולה אסינכרונית getPublishedScheduleEditor: שליפה או חישוב של פורסם / שיבוץ.

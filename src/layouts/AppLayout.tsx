@@ -538,6 +538,28 @@ const [
     setHasDynamicShiftExchange,
   ] = useState(false);
 
+  const [pendingExchangeCount, setPendingExchangeCount] = useState(0);
+  const canApproveExchanges = hasPermission('shift_swaps.approve');
+  useEffect(() => {
+    let active = true;
+    setPendingExchangeCount(0);
+    if (!profile?.id) return;
+    const refresh = async () => {
+      try {
+        const requests = await dynamicSchedulingService.getDynamicShiftExchangeRequests();
+        if (active) setPendingExchangeCount(requests.filter(r =>
+          (r.status === 'pending_counterparty' && r.counterpartyUserId === profile.id) ||
+          (r.status === 'pending_manager' && canApproveExchanges)
+        ).length);
+      } catch { /* Keep the last successful count on transient errors. */ }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 15000);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('gvk-exchange-changed', refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('gvk-exchange-changed', refresh); };
+  }, [profile?.id, canApproveExchanges]);
+
   // מצב מקומי: hasDynamicManagementWorkspace — דינמי; setHasDynamicManagementWorkspace מעדכנת אותו ומפעילה רינדור לפי React.
   const [
     hasDynamicManagementWorkspace,
@@ -663,7 +685,7 @@ const visibleNavigationItems =
             item.path === '/my-shift-exchanges';
 
           // טיפול במקרה מיוחד ויציאה מוקדמת כאשר profile?.role === 'admin' && isPersonalDynamicWorkspace.
-          if (profile?.role === 'admin' && isPersonalDynamicWorkspace) {
+          if (profile?.role === 'admin' && isPersonalDynamicWorkspace && item.path !== '/my-shift-exchanges') {
             return false;
           }
 
@@ -678,7 +700,7 @@ const visibleNavigationItems =
           }
 
           // טיפול במקרה מיוחד ויציאה מוקדמת כאשר item.path === '/my-shift-exchanges' && !hasDynamicShiftExchange.
-          if (item.path === '/my-shift-exchanges' && !hasDynamicShiftExchange) {
+          if (item.path === '/my-shift-exchanges' && !hasDynamicShiftExchange && !canApproveExchanges && pendingExchangeCount === 0) {
             return false;
           }
 
@@ -695,6 +717,8 @@ const visibleNavigationItems =
       hasDynamicAvailability,
       hasDynamicPublishedSchedule,
       hasDynamicShiftExchange,
+      canApproveExchanges,
+      pendingExchangeCount,
       hasDynamicManagementWorkspace,
       canViewOwnActivityStatistics,
       dynamicFirstActive,
@@ -877,6 +901,7 @@ return (
                               hasPermission,
                             )}
                     </span>
+                    {item.path === '/my-shift-exchanges' && pendingExchangeCount > 0 && <span className="navigation-link-badge">{pendingExchangeCount}</span>}
                   </NavLink>
                 );
               },
