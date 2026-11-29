@@ -7,6 +7,10 @@
  */
 import { AlertTriangle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, List, LoaderCircle, Pencil, RefreshCw, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import DynamicAllSchedulesCalendar from '../components/shifts/DynamicAllSchedulesCalendar';
+import type { DynamicScheduleCalendarWorkspace, DynamicScheduleCalendarSlot } from '../types/dynamicShiftsWorkspace';
+import '../styles/dynamicShiftsWorkspace.css';
 import MonthCalendar from '../components/calendar/MonthCalendar';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
@@ -103,6 +107,11 @@ function changeModeText(mode: MyDynamicScheduleWorkspace['scheduleChangeMode']):
  * פעולה MyDynamicShiftsPage: דינמי / משמרות.
  */
 function MyDynamicShiftsPage() {
+  const { profile } = useAuth();
+  const [combined, setCombined] = useState<DynamicScheduleCalendarWorkspace | null>(null);
+  const [combinedLoading, setCombinedLoading] = useState(false);
+  const [combinedRefresh, setCombinedRefresh] = useState(0);
+
   // מצב מקומי: periods — תקופות; setPeriods מעדכנת אותו ומפעילה רינדור לפי React.
   const [periods, setPeriods] = useState<MyDynamicSchedulePeriod[]>([]);
   // מצב מקומי: selectedId — נבחר / מזהה; setSelectedId מעדכנת אותו ומפעילה רינדור לפי React.
@@ -196,13 +205,14 @@ function MyDynamicShiftsPage() {
       // nextPeriods — תקופות.
       const nextPeriods = await dynamicSchedulingService.getMyDynamicSchedulePeriods();
       setPeriods(nextPeriods);
+      setCombinedRefresh((value) => value + 1);
       setSelectedId((current) =>
         current && nextPeriods.some((period) => period.publicationId === current)
           ? current
           : nextPeriods[0]?.publicationId ?? '',
       );
       setSelectedJobTypeId((current) =>
-        current && nextPeriods.some((period) => period.jobTypeId === current)
+        current === '__all__' || (current && nextPeriods.some((period) => period.jobTypeId === current))
           ? current
           : nextPeriods[0]?.jobTypeId ?? '',
       );
@@ -404,7 +414,8 @@ function MyDynamicShiftsPage() {
   // ערך מחושב rolePeriods — תקופות; נשמר בין רינדורים עד שינוי התלויות.
   const rolePeriods = useMemo(
     () => periods
-      .filter((period) => period.jobTypeId === selectedJobTypeId)
+      .filter((period) => selectedJobTypeId === '__all__' || period.jobTypeId === selectedJobTypeId)
+      .filter((period, index, rows) => selectedJobTypeId !== '__all__' || rows.findIndex((row) => row.year === period.year && row.month === period.month) === index)
       .sort((first, second) => (first.year * 12 + first.month) - (second.year * 12 + second.month)),
     [periods, selectedJobTypeId],
   );
@@ -431,6 +442,40 @@ function MyDynamicShiftsPage() {
 
   // selectedPeriod — נבחר / תקופה.
   const selectedPeriod = periods.find((period) => period.publicationId === selectedId) ?? null;
+  // Combined calendar uses only assignments returned by the authorized personal RPC.
+  useEffect(() => {
+    if (selectedJobTypeId !== '__all__' || !selectedPeriod) { setCombined(null); return; }
+    let active = true;
+    setCombined(null);
+    setCombinedLoading(true);
+    const monthPeriods = periods.filter(p => p.year === selectedPeriod.year && p.month === selectedPeriod.month)
+      .filter(p => p.periodSource === 'publication' || !periods.some(q => q.jobTypeId === p.jobTypeId && q.year === p.year && q.month === p.month && q.periodSource === 'publication'));
+    void Promise.all(monthPeriods.map(p => dynamicSchedulingService.getMyDynamicScheduleWorkspace(p.publicationId)))
+      .then(workspaces => {
+        if (!active) return;
+        const slots = new Map<string, DynamicScheduleCalendarSlot>();
+        for (const w of workspaces) for (const a of w.assignments) {
+          const key = JSON.stringify([w.publicationId, a.shiftDate, a.shiftCode, a.startTime, a.endTime]);
+          let slot = slots.get(key);
+          if (!slot) {
+            slot = { periodSource: w.periodSource, sourcePeriodId: w.publicationId, sourceSlotId: null,
+              jobTypeId: w.jobTypeId, jobTypeName: w.jobTypeName, shiftDate: a.shiftDate, shiftCode: a.shiftCode,
+              shiftName: a.shiftName, startTime: a.startTime, endTime: a.endTime, holidayName: a.holidayName,
+              contains200Percent: a.contains200Percent, premium200Hours: a.premium200Hours,
+              assignments: [], unassignedCount: 0, requiredCount: 0 };
+            slots.set(key, slot);
+          }
+          if (a.userId && !slot.assignments.some(x => x.userId === a.userId)) slot.assignments.push({ userId: a.userId, displayName: a.displayName ?? 'משתמש' });
+          if (!a.userId) slot.unassignedCount += 1;
+          slot.requiredCount = slot.assignments.length + slot.unassignedCount;
+        }
+        setCombined({ year: selectedPeriod.year, month: selectedPeriod.month, generatedAt: new Date().toISOString(),
+          jobTypes: [...new Map(workspaces.map(w => [w.jobTypeId, { id: w.jobTypeId, name: w.jobTypeName }])).values()], slots: [...slots.values()] });
+      }).catch((caught: unknown) => { if (active) setError(caught instanceof Error ? caught.message : 'טעינת הלוח המאוחד נכשלה.'); })
+      .finally(() => { if (active) setCombinedLoading(false); });
+    return () => { active = false; };
+  }, [selectedJobTypeId, selectedPeriod, periods, combinedRefresh]);
+
   // pageTitle — כותרת.
   const pageTitle = workspace
     ? modeTitle(workspace.workMode)
@@ -709,6 +754,7 @@ function MyDynamicShiftsPage() {
                 value={selectedJobTypeId}
                 onChange={(event) => setSelectedJobTypeId(event.target.value)}
               >
+                {availableRoles.length > 1 && <option value="__all__">כל התפקידים המורשים</option>}
                 {availableRoles.map((period) => (
                   <option key={period.jobTypeId} value={period.jobTypeId}>{period.jobTypeName}</option>
                 ))}
@@ -756,15 +802,21 @@ function MyDynamicShiftsPage() {
             <div className="my-shifts-period-meta">
               {selectedPeriod ? (
                 <>
-                  <strong>{selectedPeriod.jobTypeName}</strong>
+                  <strong>{selectedJobTypeId === '__all__' ? 'כל התפקידים המורשים' : selectedPeriod.jobTypeName}</strong>
                   <span dir="ltr">{String(selectedPeriod.month).padStart(2, '0')}/{selectedPeriod.year}</span>
-                  <small>{selectedPeriod.assignmentCount} {selectedPeriod.workMode === 'shifts' ? 'משמרות' : 'כוננויות'} · {selectedPeriod.periodSource === 'history' ? 'היסטוריה מיובאת' : 'לוח שפורסם'}</small>
+                  <small hidden={selectedJobTypeId === '__all__'}>{selectedPeriod.assignmentCount} {selectedPeriod.workMode === 'shifts' ? 'משמרות' : 'כוננויות'} · {selectedPeriod.periodSource === 'history' ? 'היסטוריה מיובאת' : 'לוח שפורסם'}</small>
                 </>
               ) : null}
             </div>
           </section>
 
-          {workspaceLoading ? (
+          {selectedJobTypeId === '__all__' ? (
+            <section className="my-shifts-card">
+              <p>לוח מאוחד לצפייה בשיבוצים המורשים. לעריכה או לחילוף בחר תפקיד מסוים.</p>
+              <Button variant="secondary" onClick={() => setViewMode(viewMode === 'calendar' ? 'list' : 'calendar')}>{viewMode === 'calendar' ? 'רשימה' : 'טבלה חודשית'}</Button>
+              {combinedLoading ? <div className="my-shifts-loading"><LoaderCircle className="spin" /> טוען לוח…</div> : combined ? <DynamicAllSchedulesCalendar workspace={combined} displayMode={viewMode} currentUserId={profile?.id ?? null} readOnly /> : null}
+            </section>
+          ) : workspaceLoading ? (
             <section className="my-shifts-loading"><LoaderCircle className="spin" /> טוען לוח…</section>
           ) : workspace ? (
             <section className="my-shifts-card">

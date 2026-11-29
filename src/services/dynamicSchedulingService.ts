@@ -160,6 +160,13 @@ export const dynamicSchedulingService = {
     });
   },
 
+  /** Load server-authorized navigation capabilities without loading monthly data. */
+  async getScheduleHubAccess(): Promise<{ canView: boolean; canManage: boolean }> {
+    const { data, error } = await supabase.rpc('get_my_schedule_hub_access');
+    if (error) throwSupabaseError('Schedule hub access', error);
+    return data as { canView: boolean; canManage: boolean };
+  },
+
   /**
    * פעולה אסינכרונית getScheduleCalendarWorkspace: שליפה או חישוב של שיבוץ / לוח שנה.
    * @param year — שנה.

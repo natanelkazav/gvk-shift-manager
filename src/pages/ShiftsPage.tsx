@@ -157,6 +157,21 @@ function ShiftsPage() {
   // מצב מקומי: error — שגיאה; setError מעדכנת אותו ומפעילה רינדור לפי React.
   const [error, setError] = useState<string | null>(null);
 
+  const [canManageHub, setCanManageHub] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void dynamicSchedulingService.getScheduleHubAccess().then((access) => {
+        if (!active) return;
+        setCanManageHub(access.canManage);
+        if (!access.canManage) setHubView('schedules');
+      }).catch(() => { if (active) { setCanManageHub(false); setHubView('schedules'); } });
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.removeEventListener('focus', refresh); };
+  }, [profile?.id]);
+
   const loadManagement = useCallback(async (background = false): Promise<void> => {
     if (background) setRefreshing(true);
     else setLoading(true);
@@ -200,8 +215,8 @@ function ShiftsPage() {
 
   // תופעת לוואי לאחר רינדור בהתאם לתלויות [hubView, loadManagement].
   useEffect(() => {
-    if (hubView === 'management') void loadManagement();
-  }, [hubView, loadManagement]);
+    if (hubView === 'management' && canManageHub) void loadManagement();
+  }, [hubView, loadManagement, canManageHub]);
 
   // תופעת לוואי לאחר רינדור בהתאם לתלויות [loadCalendarWorkspace].
   useEffect(() => {
@@ -276,7 +291,7 @@ function ShiftsPage() {
           <span>שיבוצים</span>
           <small>לוח שנה או רשימה · חודש נוכחי והיסטוריה</small>
         </button>
-        <button
+        {canManageHub && <button
           type="button"
           role="tab"
           aria-selected={hubView === 'management'}
@@ -286,7 +301,7 @@ function ShiftsPage() {
           <CalendarClock size={18} />
           <span>ניהול חודשי</span>
           <small>אילוצים → טיוטה → פרסום</small>
-        </button>
+        </button>}
       </div>
 
       {hubView === 'schedules' ? (

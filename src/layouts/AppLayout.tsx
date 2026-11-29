@@ -551,8 +551,9 @@ const [
   useEffect(() => {
     // active — פעיל.
     let active = true;
-    void Promise.all([dynamicRuntimeService.getMyRuntimeContext(), dynamicCutoverService.getState()])
-      .then(([context, cutover]) => {
+    const refresh = () => {
+    void Promise.all([dynamicRuntimeService.getMyRuntimeContext(), dynamicCutoverService.getState(), dynamicSchedulingService.getScheduleHubAccess()])
+      .then(([context, cutover, access]) => {
         if (!active) return;
 
         // Dynamic-first is also the default operational shell for system
@@ -562,52 +563,21 @@ const [
         const canUseDynamicManagement =
           profile?.role === 'admin' ||
           context.canManageDynamicScheduling ||
-          context.managedRoles.length > 0;
+          context.managedRoles.length > 0 || access.canView;
 
+        setHasDynamicManagementWorkspace(access.canManage);
         setDynamicRuntimeContext(context);
         setDynamicFirstActive(
           cutover.dynamicFirstEnabled &&
           (cutover.useDynamicRuntime || canUseDynamicManagement),
         );
       })
-      .catch(() => { if (active) { setDynamicRuntimeContext(null); setDynamicFirstActive(false); } });
-    return () => { active = false; };
-  }, [profile?.id, profile?.role]);
-
-  // תופעת לוואי לאחר רינדור בהתאם לתלויות [profile?.id, profile?.role, dynamicFirstActive, dynamicRuntimeContext].
-  useEffect(() => {
-    // active — פעיל.
-    let active = true;
-
-    // Employee-only roles (including "ללא שיבוצים") must not probe a
-    // manager-only RPC. Besides noisy 400/not-allowed responses, that probe
-    // has no value for their navigation.
-    // canProbeManagementWorkspace — הנתון canProbeManagementWorkspace בהקשר הפעולה.
-    const canProbeManagementWorkspace =
-      profile?.role === 'admin' ||
-      dynamicRuntimeContext?.canManageDynamicScheduling === true ||
-      (dynamicRuntimeContext?.managedRoles.length ?? 0) > 0;
-
-    // טיפול במקרה מיוחד ויציאה מוקדמת כאשר !dynamicFirstActive || !canProbeManagementWorkspace.
-    if (!dynamicFirstActive || !canProbeManagementWorkspace) {
-      setHasDynamicManagementWorkspace(false);
-      return () => { active = false; };
-    }
-
-    const now = new Date();
-    void dynamicSchedulingService
-      .getShiftsManagementWorkspace(now.getFullYear(), now.getMonth() + 1)
-      .then((workspace) => {
-        if (active) setHasDynamicManagementWorkspace(workspace.roles.length > 0);
-      })
-      .catch(() => {
-        if (active) setHasDynamicManagementWorkspace(false);
-      });
-
-    return () => {
-      active = false;
+      .catch(() => { if (active) { setHasDynamicManagementWorkspace(false); setDynamicRuntimeContext(null); setDynamicFirstActive(false); } });
     };
-  }, [profile?.id, profile?.role, dynamicFirstActive, dynamicRuntimeContext]);
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.removeEventListener('focus', refresh); };
+  }, [profile?.id, profile?.role]);
 
   // תופעת לוואי לאחר רינדור בהתאם לתלויות [profile?.id].
   useEffect(() => {

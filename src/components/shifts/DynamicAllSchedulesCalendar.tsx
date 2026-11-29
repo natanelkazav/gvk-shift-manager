@@ -42,6 +42,7 @@ type ScheduleDisplayMode = 'calendar' | 'list';
  */
 interface DynamicAllSchedulesCalendarProps {
   workspace: DynamicScheduleCalendarWorkspace;
+  readOnly?: boolean;
   // displayMode — מצב פעולה (אופציונלי).
   displayMode?: ScheduleDisplayMode;
   // defaultAssignmentFilter — הקצאה / סינון (אופציונלי).
@@ -125,6 +126,7 @@ function DynamicAllSchedulesCalendar({
   defaultAssignmentFilter = 'all',
   currentUserId = null,
   onChanged,
+  readOnly = false,
 }: DynamicAllSchedulesCalendarProps) {
   // holidayLabels — חג.
   const holidayLabels = useCalendarHolidays(workspace.year, workspace.month);
@@ -270,6 +272,7 @@ function DynamicAllSchedulesCalendar({
     setEmptySelection('');
     setChangeReason('');
 
+    if (readOnly) { setEditorLoading(false); return; }
     setEditorLoading(true);
     // הפעלת הפעולות בתוך גבול טיפול בשגיאות; כשל מועבר לבלוק catch להלן.
     try {
