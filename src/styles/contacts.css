@@ -28,3 +28,14 @@
 .contact-card footer{justify-content:flex-start;align-items:center;gap:8px}
 .contact-card footer>.contact-actions{margin-inline-end:auto}
 .contact-card footer button,.contact-card footer .contact-actions a{width:42px;height:42px;box-sizing:border-box;justify-content:center;padding:8px;flex-shrink:0}
+
+/* Technician regional filter, aligned with the existing contact controls. */
+.technician-directory>.contacts-header-actions{align-items:center;margin-top:12px}
+.technician-region-filter{display:inline-flex;align-items:center;gap:8px}
+.technician-region-filter select{font:inherit;color:inherit;background:var(--theme-surface);border:1px solid var(--theme-border);border-radius:12px;padding:10px 14px;min-width:140px}
+
+/* Consistent employee actions, including keyboard focus and narrow screens. */
+.employee-phone-edit{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border:1px solid var(--theme-border);border-radius:12px;background:var(--theme-surface);color:inherit;font:inherit;cursor:pointer;margin-top:auto}
+.employee-phone-edit:hover{border-color:#2563eb;color:#2563eb}
+.technician-card footer{flex-wrap:wrap;gap:6px}
+.technician-card footer>.contact-actions{margin-inline-end:auto}

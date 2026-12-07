@@ -6,6 +6,7 @@
  * - ריכוז פעולות העיבוד והחישוב בהתאם לפונקציות להלן.
  */
 import type ExcelJS from 'exceljs';
+import { appendTechnicianSchedule } from './technicianScheduleExportService';
 import { renderScheduleWorkbook } from './scheduleWorkbookRenderer';
 
 import { calendarHolidayService } from './calendarHolidayService';
@@ -258,6 +259,8 @@ export const dynamicScheduleExportService = {
     year: number,
     month: number,
     layout: ScheduleExcelLayout,
+    includeContacts = false,
+    includePhoneSheet = includeContacts,
   ): Promise<DynamicScheduleExportFile> {
     assertLayout(layout);
 
@@ -287,6 +290,8 @@ export const dynamicScheduleExportService = {
 
     const counts = renderScheduleWorkbook(workbook, workspace, calendarHolidays, year, month, layout);
 
+    const onCallIds = new Set(workspace.slots.filter(slot => slot.jobTypeId === layout.dailyJobTypeId || slot.jobTypeId === layout.parallelMorningJobTypeId).flatMap(slot => slot.assignments.map(a=>a.userId)));
+    await appendTechnicianSchedule(workbook, year, month, includeContacts, onCallIds, includePhoneSheet);
     const blob = await createWorkbookBlob(workbook);
     return {
       blob,
@@ -308,9 +313,9 @@ export const dynamicScheduleExportService = {
    * @param layout — פריסת מסך.
    * @returns Promise<DynamicScheduleExportResult> — הפלט בהתאם לחתימה.
    */
-  async exportMonth(year: number, month: number, layout: ScheduleExcelLayout): Promise<DynamicScheduleExportResult> {
+  async exportMonth(year: number, month: number, layout: ScheduleExcelLayout, includeContacts = false): Promise<DynamicScheduleExportResult> {
     // פירוק תוצאת הפעולה האסינכרונית לשדות הנתונים והשגיאה המוגדרים להלן.
-    const { blob, result } = await this.createMonthFile(year, month, layout);
+    const { blob, result } = await this.createMonthFile(year, month, layout, includeContacts);
     downloadWorkbookBlob(blob, result.fileName);
     return result;
   },

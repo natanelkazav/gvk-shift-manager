@@ -27,6 +27,7 @@ import {
 import ScheduleImportPanel
   from '../components/scheduleImport/ScheduleImportPanel';
 
+
 import ScheduleExportPanel
   from '../components/settings/ScheduleExportPanel';
 
@@ -46,6 +47,7 @@ import GvkLegacyMigrationPanel from '../components/settings/GvkLegacyMigrationPa
 import DynamicCutoverSettings from '../components/settings/DynamicCutoverSettings';
 import DynamicPilotQaPanel from '../components/settings/DynamicPilotQaPanel';
 import LegacyCompatibilityPanel from '../components/settings/LegacyCompatibilityPanel';
+import { TechnicianTodaySettings } from '../components/dashboard/TechnicianTodayCard';
 import DashboardWidgetSettings from '../components/settings/DashboardWidgetSettings';
 import { dashboardWidgetService } from '../services/dashboardWidgetService';
 import ThemeSettings from '../components/settings/ThemeSettings';
@@ -191,7 +193,7 @@ function SettingsPage() {
           <ThemeSettings />
         </section>
 
-        {canConfigureDashboard ? (
+        {(canConfigureDashboard || hasPermission('technician_schedule.view_today')) ? (
           <section className="settings-section settings-section-card">
             <div className="settings-section-header">
               <LayoutDashboard size={22} aria-hidden="true" />
@@ -200,7 +202,8 @@ function SettingsPage() {
                 <p>התאם את המידע התפעולי שמופיע בלוח הבקרה האישי שלך.</p>
               </div>
             </div>
-            <DashboardWidgetSettings />
+            {canConfigureDashboard && <DashboardWidgetSettings />}
+            <TechnicianTodaySettings />
           </section>
         ) : null}
 

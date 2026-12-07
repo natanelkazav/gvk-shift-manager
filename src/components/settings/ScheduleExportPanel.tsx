@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/AuthContext';
 /**
  * קובץ: src/components/settings/ScheduleExportPanel.tsx
  * מטרה: מימוש רכיב תצוגה ואינטראקציה עבור שיבוץ / ייצוא.
@@ -146,6 +147,8 @@ function getModeLabel(mode: ScheduleFileJobTypeOption['workMode']): string {
  * פעולה ScheduleExportPanel: שיבוץ / ייצוא.
  */
 function ScheduleExportPanel() {
+  const { hasPermission } = useAuth();
+  const includeContacts = hasPermission('contacts.view');
   // מצב מקומי: target — יעד; setTarget מעדכנת אותו ומפעילה רינדור לפי React.
   const [target, setTarget] = useState<ExportTarget>('0');
   // מצב מקומי: snapshot — הנתון snapshot בהקשר הפעולה; setSnapshot מעדכנת אותו ומפעילה רינדור לפי React.
@@ -332,6 +335,7 @@ function ScheduleExportPanel() {
         selectedTarget.year,
         selectedTarget.month,
         effectiveLayout,
+        includeContacts,
       );
       setSuccessMessage(`הקובץ ${result.fileName} נוצר והורד בהצלחה.`);
     } catch (exportError) {
@@ -356,6 +360,8 @@ function ScheduleExportPanel() {
         selectedTarget.year,
         selectedTarget.month,
         effectiveLayout,
+        includeContacts,
+        false,
       );
       // response — תוצאת הפעולה.
       const response = await scheduleArchiveService.sendScheduleFile(
@@ -517,6 +523,7 @@ function ScheduleExportPanel() {
               <div className="schedule-export-template-preview-highlight"><b>F</b><span>{selectedNames.parallel}</span></div>
               <div className="schedule-export-template-preview-highlight"><b>G</b><span>{selectedNames.daily}</span></div>
               <div><b>H</b><span>הערות / חג ומועד</span></div>
+              {['צפון','שרון','דרום','ירושלים'].map((region,index)=><div key={region} className="schedule-export-template-preview-highlight"><b>{'IJKL'[index]}</b><span>טכנאי כונן אזור {region}</span></div>)}
             </div>
           </section>
 

@@ -20,6 +20,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import TechnicianScheduleImportPanel from '../components/settings/TechnicianScheduleImportPanel';
 import DynamicAllSchedulesCalendar from '../components/shifts/DynamicAllSchedulesCalendar';
 import DynamicPeriodWorkflowPanel from '../components/users/dynamic/DynamicPeriodWorkflowPanel';
 import { Button, Card, CardBody, PageHeader } from '../components/ui';
@@ -124,7 +125,10 @@ const getRoleStage = (role: DynamicShiftsWorkspaceRole): {
  * פעולה ShiftsPage: משמרות.
  */
 function ShiftsPage() {
-  const { profile } = useAuth();
+  const { profile, hasPermission } = useAuth();
+  const canManageTechnicians = hasPermission('contacts.view') && hasPermission('schedule_export.manage');
+  const [technicianTab, setTechnicianTab] = useState(false);
+  const showTechnicians = technicianTab && canManageTechnicians;
   // ערך מחושב initial — הנתון initial בהקשר הפעולה; נשמר בין רינדורים עד שינוי התלויות.
   const initial = useMemo(getCurrentMonth, []);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -386,7 +390,11 @@ function ShiftsPage() {
               </div>
             </div>
 
-            {error ? (
+            {canManageTechnicians && <div className="dynamic-shifts-hub-tabs" role="tablist" aria-label="סוג שיבוץ חודשי">
+              <button type="button" role="tab" aria-selected={!showTechnicians} className={!showTechnicians ? 'is-active' : ''} onClick={() => setTechnicianTab(false)}>שיבוצי עובדים</button>
+              <button type="button" role="tab" aria-selected={showTechnicians} className={showTechnicians ? 'is-active' : ''} onClick={() => setTechnicianTab(true)}>כוננויות טכנאים</button>
+            </div>}
+            {showTechnicians ? <TechnicianScheduleImportPanel key={`${year}-${month}`} fixedMonth={`${year}-${String(month).padStart(2,'0')}`} /> : error ? (
               <div className="dynamic-shifts-error" role="alert">
                 <strong>לא ניתן לטעון את הניהול החודשי</strong>
                 <span>{error}</span>
@@ -432,7 +440,7 @@ function ShiftsPage() {
             ) : null}
           </section>
 
-          {selectedRole && workspace && !loading && !error ? (
+          {!showTechnicians && selectedRole && workspace && !loading && !error ? (
             <section className="dynamic-shifts-management-section">
               <div className="dynamic-shifts-selected-role-head compact">
                 <div>

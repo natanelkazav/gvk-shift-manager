@@ -24,6 +24,8 @@ import {
 import DashboardHeader
   from './DashboardHeader';
 
+import TechnicianTodayCard from './TechnicianTodayCard';
+
 import DashboardSkeleton
   from './DashboardSkeleton';
 
@@ -103,6 +105,8 @@ function DashboardLayout({
           </button>
         </div>
       ) : null}
+
+      <TechnicianTodayCard />
 
       {isLoading ? (
         <DashboardSkeleton />

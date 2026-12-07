@@ -14,6 +14,7 @@ import type {
 export const ALL_PERMISSION_KEYS:
   readonly PermissionKey[] = [
     'dashboard.view',
+      'technician_schedule.view_today',
 
     'schedule.view',
     'schedule.view_team',
@@ -83,6 +84,7 @@ export const DEFAULT_ROLE_PERMISSIONS:
 
     manager: [
       'dashboard.view',
+      'technician_schedule.view_today',
 
       'schedule.view_team',
       'schedule.edit',
@@ -119,6 +121,7 @@ export const DEFAULT_ROLE_PERMISSIONS:
 
     dispatcher: [
       'dashboard.view',
+      'technician_schedule.view_today',
 
       'schedule.view',
 
@@ -132,6 +135,7 @@ export const DEFAULT_ROLE_PERMISSIONS:
 
     on_call: [
       'dashboard.view',
+      'technician_schedule.view_today',
 
       'driver_availability.view',
 
@@ -144,6 +148,7 @@ export const DEFAULT_ROLE_PERMISSIONS:
 
     morning_driver: [
       'dashboard.view',
+      'technician_schedule.view_today',
 
       'morning_driver_availability.view',
 
@@ -156,6 +161,7 @@ export const DEFAULT_ROLE_PERMISSIONS:
 
     viewer: [
       'dashboard.view',
+      'technician_schedule.view_today',
     ],
   };
 
